@@ -5,6 +5,8 @@ description = "Walkie Talkie App"
 requires-python = ">=3.9"
 dependencies = [
     "flet",
+    "flet-audio",
+    "flet-audio-recorder",
 ]
 
 [tool.flet]
