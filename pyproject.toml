@@ -1,25 +1,18 @@
 [project]
-name = "walkie-talkie"
-version = "1.0.0"
-description = "Walkie Talkie Offline Wi-Fi"
+name = "walkietalkie"
+version = "0.1.0"
+description = "Walkie Talkie App"
 requires-python = ">=3.9"
 dependencies = [
-    "flet>=0.25.0",
-    "flet-audio>=0.1.0",
-    "flet-audio-recorder>=0.1.0"
+    "flet",
 ]
 
 [tool.flet]
 org = "com.miapp"
 product = "WalkieTalkie"
-company = "OfflineRadio"
 
-[tool.flet.android]
-permission = [
-    "android.permission.RECORD_AUDIO",
-    "android.permission.INTERNET",
-    "android.permission.ACCESS_NETWORK_STATE",
-    "android.permission.ACCESS_WIFI_STATE",
-    "android.permission.CHANGE_WIFI_MULTICAST_STATE",
-    "android.permission.MODIFY_AUDIO_SETTINGS"
-]
+[tool.flet.android.permission]
+"android.permission.RECORD_AUDIO" = true
+"android.permission.INTERNET" = true
+"android.permission.ACCESS_NETWORK_STATE" = true
+"android.permission.MODIFY_AUDIO_SETTINGS" = true
