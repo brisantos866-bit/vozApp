@@ -1,14 +1,15 @@
+import asyncio
 import os
 import socket
+import tempfile
 import threading
 import time
-import tempfile
 import flet as ft
 import flet_audio as fta
 import flet_audio_recorder as ftr
 
 UDP_PORT = 50005
-BUFFER_SIZE = 65507  # Tamaño máximo seguro para paquete UDP en Wi-Fi local
+BUFFER_SIZE = 65507
 
 def get_local_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -21,7 +22,7 @@ def get_local_ip():
         s.close()
     return IP
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Walkie-Talkie Offline"
     page.theme_mode = ft.ThemeMode.DARK
     page.vertical_alignment = ft.MainAxisAlignment.CENTER
@@ -34,23 +35,14 @@ def main(page: ft.Page):
     in_file = os.path.join(temp_dir, "ptt_recv.wav")
     is_recording = False
 
-    # Reproductor de audio entrante
+    # Servicios nativos de audio en Flet 1.0
     audio_player = fta.Audio(src=in_file, autoplay=False)
-    page.overlay.append(audio_player)
+    audio_recorder = ftr.AudioRecorder()
 
-    # Grabador de micrófono
-    audio_recorder = ftr.AudioRecorder(
-        audio_encoder=ftr.AudioEncoder.WAV,
-        sample_rate=16000,
-        channels_num=1
-    )
-    page.overlay.append(audio_recorder)
-
-    # Elementos visuales
     ip_badge = ft.Container(
         content=ft.Text(f"Tu IP: {my_ip}", color=ft.Colors.GREEN_400, weight=ft.FontWeight.BOLD, size=15),
         bgcolor=ft.Colors.GREY_900,
-        padding=ft.padding.symmetric(horizontal=16, vertical=8),
+        padding=ft.Padding.symmetric(horizontal=16, vertical=8),
         border_radius=12
     )
 
@@ -65,16 +57,17 @@ def main(page: ft.Page):
     status_text = ft.Text("🟢 ESCUCHANDO", size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.GREEN_400)
     info_text = ft.Text("Listo para recibir mensajes", size=13, color=ft.Colors.GREY_400)
 
-    # Hilo receptor UDP en segundo plano
-    def listen_udp():
+    # Bucle asíncrono para recibir audio por UDP sin bloquear la interfaz
+    async def listen_udp():
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('', UDP_PORT))
+        sock.setblocking(False)
+        loop = asyncio.get_running_loop()
 
         while True:
             try:
-                data, addr = sock.recvfrom(BUFFER_SIZE)
-                # Ignorar mensajes propios y no interrumpir si estamos grabando
+                data, addr = await loop.sock_recvfrom(sock, BUFFER_SIZE)
                 if addr[0] != my_ip and not is_recording and len(data) > 44:
                     with open(in_file, "wb") as f:
                         f.write(data)
@@ -84,21 +77,19 @@ def main(page: ft.Page):
                     page.update()
 
                     audio_player.src = f"{in_file}?t={time.time()}"
-                    audio_player.update()
-                    audio_player.play()
+                    await audio_player.play()
 
-                    time.sleep(2.5)
+                    await asyncio.sleep(2.5)
                     if not is_recording:
                         status_text.value = "🟢 ESCUCHANDO"
                         status_text.color = ft.Colors.GREEN_400
                         page.update()
-            except Exception as ex:
-                pass
+            except Exception:
+                await asyncio.sleep(0.05)
 
-    threading.Thread(target=listen_udp, daemon=True).start()
+    page.run_task(listen_udp)
 
-    # Al presionar el botón (iniciar grabación)
-    def on_press(e):
+    async def on_press(e):
         nonlocal is_recording
         if is_recording:
             return
@@ -109,15 +100,22 @@ def main(page: ft.Page):
         status_text.color = ft.Colors.RED_400
         info_text.value = "Suelta el botón para enviar"
         page.update()
-        audio_recorder.start_recording(out_file)
 
-    # Al soltar el botón (enviar audio por Wi-Fi)
-    def on_release(e):
+        await audio_recorder.start_recording(
+            output_path=out_file,
+            configuration=ftr.AudioRecorderConfiguration(
+                encoder=ftr.AudioEncoder.WAV,
+                sample_rate=16000,
+                channels=1
+            )
+        )
+
+    async def on_release(e):
         nonlocal is_recording
         if not is_recording:
             return
         is_recording = False
-        audio_recorder.stop_recording()
+        await audio_recorder.stop_recording()
 
         ptt_button.bgcolor = ft.Colors.GREEN_700
         ptt_button.scale = 1.0
@@ -125,14 +123,13 @@ def main(page: ft.Page):
         status_text.color = ft.Colors.BLUE_400
         page.update()
 
-        time.sleep(0.15)  # Esperar a que Android cierre el archivo WAV
+        await asyncio.sleep(0.15)
 
         try:
             if os.path.exists(out_file):
                 with open(out_file, "rb") as f:
                     audio_bytes = f.read()
 
-                # Limitar a 64KB (aprox. 2 segundos de voz nítida por paquete UDP)
                 if len(audio_bytes) > BUFFER_SIZE:
                     audio_bytes = audio_bytes[:BUFFER_SIZE]
 
@@ -149,16 +146,28 @@ def main(page: ft.Page):
         status_text.color = ft.Colors.GREEN_400
         page.update()
 
-    ptt_button = ft.Container(
-        content=ft.Text("MANTENER\nPARA HABLAR", size=19, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER, color=ft.Colors.WHITE),
+    button_circle = ft.Container(
+        content=ft.Text(
+            "MANTENER\nPARA HABLAR",
+            size=19,
+            weight=ft.FontWeight.BOLD,
+            text_align=ft.TextAlign.CENTER,
+            color=ft.Colors.WHITE,
+        ),
         width=200,
         height=200,
         bgcolor=ft.Colors.GREEN_700,
         border_radius=100,
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment.CENTER,
         animate_scale=ft.Animation(100, ft.AnimationCurve.EASE_OUT),
+    )
+
+    ptt_button = ft.GestureDetector(
+        content=button_circle,
         on_tap_down=on_press,
         on_tap_up=on_release,
+        on_long_press_start=on_press,
+        on_long_press_end=on_release,
     )
 
     page.add(
@@ -175,4 +184,4 @@ def main(page: ft.Page):
         ft.Text("100% Offline por Wi-Fi local", size=12, color=ft.Colors.GREY_500)
     )
 
-ft.app(target=main)
+ft.run(main)
