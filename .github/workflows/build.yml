@@ -24,8 +24,8 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Aceptar licencias de Android
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - run: yes | flet build apk --yes --module-name src.main
+
 
       - name: Instalar Flet
         run: pip install flet
