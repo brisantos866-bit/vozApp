@@ -8,8 +8,6 @@ dependencies = [
     "flet-audio",
     "flet-audio-recorder",
     "websockets",
-    flet build apk -v
-
 ]
 
 [tool.flet]
