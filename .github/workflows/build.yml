@@ -24,14 +24,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - run: yes | flet build apk --yes --module-name src.main
-
-
       - name: Instalar Flet
-        run: pip install flet
+        run: pip install "flet[all]"
 
       - name: Compilar APK
-        run: yes | flet build apk --yes
+        run: yes | flet build apk --yes --module-name src.main -v
 
       - name: Guardar APK para descargar
         uses: actions/upload-artifact@v4
