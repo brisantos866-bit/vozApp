@@ -7,6 +7,7 @@ import flet_audio as fta
 import flet_audio_recorder as ftr
 import websockets
 
+
 async def main(page: ft.Page):
     page.title = "Walkie Talkie"
     page.theme_mode = ft.ThemeMode.DARK
@@ -81,8 +82,7 @@ async def main(page: ft.Page):
         border_radius=100,
         bgcolor=ft.Colors.GREY_800,
         alignment=ft.Alignment.CENTER,
-       shadow=ft.BoxShadow(blur_radius=20, color="#8A000000"),
-
+        shadow=ft.BoxShadow(blur_radius=20, color="#8A000000"),
     )
 
     def actualizar_ui_libre():
@@ -301,15 +301,7 @@ async def main(page: ft.Page):
 
         grabando = False
         ruta_guardada = await recorder.stop_recording()
-    async def detener_transmision(e):
-        nonlocal grabando
-        if not grabando:
-            return
-
-        grabando = False
-        ruta_guardada = await recorder.stop_recording()
         ruta_final = ruta_guardada or ruta_salida
-
         if ws_conexion and os.path.exists(ruta_final):
             with open(ruta_final, "rb") as f:
                 audio_bytes = f.read()
@@ -347,4 +339,6 @@ async def main(page: ft.Page):
 
     await conectar_servidor()
 
+
 ft.run(main)
+
