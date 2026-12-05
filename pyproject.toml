@@ -7,6 +7,7 @@ dependencies = [
     "flet",
     "flet-audio",
     "flet-audio-recorder",
+    "websockets",
 ]
 
 [tool.flet]
