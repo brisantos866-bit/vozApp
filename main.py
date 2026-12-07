@@ -10,7 +10,7 @@ import websockets
 
 
 async def main(page: ft.Page):
-    page.title = "RadioDirecto"
+    page.title = "VozApp"
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = "#0B141A"
     page.padding = 0
@@ -172,6 +172,21 @@ async def main(page: ft.Page):
         ],
     )
     page.overlay.append(dialogo_directorio)
+
+    # En abrir_directorio (Parte 1):
+    async def abrir_directorio(e=None):
+        input_buscador.value = ""
+        lista_resultados_ui.controls.clear()
+        lista_resultados_ui.controls.append(
+            ft.Text("Cargando usuarios...", size=13, color="#8696A0")
+        )
+        dialogo_directorio.open = True
+        page.update()
+        if ws_conexion:
+            await ws_conexion.send(json.dumps({
+                "accion": "listar",
+                "empresa": input_empresa.value.strip().upper() or "BODEGA1",
+            }))
 
     async def abrir_directorio(e=None):
         input_buscador.value = ""
@@ -386,6 +401,21 @@ async def main(page: ft.Page):
         page.update()
 
     # --- BARRA INFERIOR ESTILO WHATSAPP CON BOTÓN PEQUEÑO ---
+        # En abrir_directorio (Parte 1):
+    async def abrir_directorio(e=None):
+        input_buscador.value = ""
+        lista_resultados_ui.controls.clear()
+        lista_resultados_ui.controls.append(
+            ft.Text("Cargando usuarios...", size=13, color="#8696A0")
+        )
+        dialogo_directorio.open = True
+        page.update()
+        if ws_conexion:
+            await ws_conexion.send(json.dumps({
+                "accion": "listar",
+                "empresa": input_empresa.value.strip().upper() or "BODEGA1",
+            }))
+
     async def consultar_destino(e=None):
         dest = input_destino.value.strip()
         if not dest:
@@ -496,7 +526,11 @@ async def main(page: ft.Page):
                         "numero": mi_num,
                         "nombre": mi_nom,
                     }))
-
+                    # --- SOLO AGREGAS ESTAS 4 LÍNEAS ---
+                    await ws.send(json.dumps({
+                        "accion": "listar",
+                        "empresa": input_empresa.value.strip().upper() or "BODEGA1",
+                    }))
                     txt_mi_estado_red.value = f"🟢 Conectado: #{mi_num} ({mi_nom})"
                     txt_mi_estado_red.color = "#00A884"
                     panel_perfil.visible = False
@@ -559,14 +593,24 @@ async def main(page: ft.Page):
                                 page.update()
 
                         # --- AQUÍ VA TU BLOQUE else: (RECEPCIÓN DE AUDIO EN BYTES) Y EL except DE bucle_red ---
-                        else:     
+
+                        else:
                             # Recepción de audio binario (bytes)
                             ruta_entrante = os.path.join(temp_dir, f"ptt_in_{int(time.time() * 1000)}.m4a")
                             with open(ruta_entrante, "wb") as f:
                                 f.write(mensaje)
-                            player.src = ruta_entrante
-                            player.play()
-                            agregar_burbuja("Nota de voz recibida", es_propio=False)
+                            
+                            agregar_burbuja(f"Audio recibido ({len(mensaje)} bytes)", es_propio=False)
+                            
+                            try:
+                                player.src = ruta_entrante
+                                page.update()
+                                await asyncio.sleep(0.15)
+                                res = player.play()
+                                if asyncio.iscoroutine(res):
+                                    await res
+                            except Exception as err_audio:
+                                print("Error reproduciendo audio:", err_audio)
 
             except asyncio.CancelledError:
                 break
