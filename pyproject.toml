@@ -1,7 +1,7 @@
 [project]
-name = "walkietalkie"
+name = "vozApp"
 version = "0.1.0"
-description = "Walkie Talkie App"
+description = "vozApp"
 requires-python = ">=3.9"
 dependencies = [
     "flet",
@@ -12,7 +12,7 @@ dependencies = [
 
 [tool.flet]
 org = "com.miapp"
-product = "WalkieTalkie"
+product = "vozApp"
 
 [tool.flet.android]
 min_sdk_version = 24
